@@ -1,0 +1,52 @@
+local RS = game:GetService("ReplicatedStorage")
+local LP = game:GetService("Players").LocalPlayer
+local Paper = require(RS:WaitForChild("Paper"))
+local Chickens = require(RS.Modules.Shared.Chickens)
+local Plot = require(RS.Modules.Shared.PlotHandler).WaitForPlot(LP)
+ 
+Paper.Stats.LoadedAsync()
+ 
+-- เก็บ Lucky Block จากฟ้าอัตโนมัติ
+if Paper.CollectableClient then
+    Paper.CollectableClient.OnCollectableAdded(function(v)
+        if v.Type == "LuckyBlock" then task.wait(1.3) Paper.CollectableClient.Collect(v.Id) end
+    end)
+end
+ 
+-- ลูปฟาร์มอัตโนมัติ (ซื้อไก่, รวมไก่, อัปเกรด, เก็บเงิน, รับของรางวัล)
+task.spawn(function()
+    while task.wait(0.25) do
+        pcall(function()
+            local cash = Paper.Stats.GetValue("Cash") or 0
+            local total = Paper.Stats.GetValue("TotalChickens") or 0
+            local tier = Paper.Stats.GetValue("BuyTierLevel") or 1
+            local proc = Paper.Stats.GetValue("ProcessingLevel") or 1
+ 
+            -- อัปเกรดระดับไก่ & ความเร็วแปรรูป
+            Paper.Network.InvokeServer("Upgrade Buy Tier Level")
+            Paper.Network.InvokeServer("Upgrade Process Level x10")
+            Paper.Network.InvokeServer("Upgrade Process Level")
+ 
+            -- ซื้อไก่จำนวนมากสุดที่เงินพอ
+            for _, amt in ipairs({1000, 100, 25, 5, 1}) do
+                if cash >= Chickens.GetBulkBuyCost(total, tier, amt) then
+                    Paper.Network.InvokeServer("Buy Chickens", amt)
+                    break
+                end
+            end
+ 
+            -- รวมไก่ & รับรางวัล
+            Paper.Network.InvokeServer("Merge Chickens")
+            Paper.Network.InvokeServer("Claim Group Reward")
+            for i = 1, 15 do Paper.Network.InvokeServer("Claim Playtime Reward", i) end
+ 
+            -- เก็บเงินที่แท่น
+            local btn = Plot and Plot:FindFirstChild("Buttons") and Plot.Buttons:FindFirstChild("CollectMoney")
+            if btn and LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") and firetouchinterest then
+                firetouchinterest(LP.Character.HumanoidRootPart, btn.Button, 0)
+                firetouchinterest(LP.Character.HumanoidRootPart, btn.Button, 1)
+            end
+        end)
+    end
+end)
+```[cite: 1]
